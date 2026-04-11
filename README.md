@@ -1,29 +1,30 @@
-# README #
+# Carbigdata - Backend API
 
-This README would normally document whatever steps are necessary to get your application up and running.
+## 📌 Descrição
 
-### What is this repository for? ###
+API REST desenvolvida como parte da avaliação técnica para Backend Java.
 
-* Quick summary
-* Version
-* [Learn Markdown](https://bitbucket.org/tutorials/markdowndemo)
+Esta fase contempla a configuração inicial do projeto, incluindo infraestrutura, banco de dados e versionamento com Flyway.
 
-### How do I get set up? ###
+---
 
-* Summary of set up
-* Configuration
-* Dependencies
-* Database configuration
-* How to run tests
-* Deployment instructions
+## 🚀 Tecnologias utilizadas
 
-### Contribution guidelines ###
+- Java 17
+- Spring Boot
+- Spring Data JPA
+- PostgreSQL
+- Flyway
+- Docker
+- MinIO
 
-* Writing tests
-* Code review
-* Other guidelines
+---
 
-### Who do I talk to? ###
+## ⚙️ Como rodar a aplicação
 
-* Repo owner or admin
-* Other community or team contact
+### 1. Subir os containers (PostgreSQL + MinIO)
+
+Na raiz do projeto:
+
+```bash
+docker-compose up -d
