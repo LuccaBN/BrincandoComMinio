@@ -48,3 +48,6 @@ Thumbs.db
 *.mov
 *.wmv
 
+target/
+.vscode/
+HELP.md
