@@ -1,5 +1,18 @@
 package com.carbigdata.backend.service;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Objects;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.carbigdata.backend.config.MinioProperties;
 import com.carbigdata.backend.dto.ocorrencia.CadastroOcorrenciaRequest;
 import com.carbigdata.backend.dto.ocorrencia.OcorrenciaRequest;
 import com.carbigdata.backend.dto.ocorrencia.OcorrenciaResponse;
@@ -14,20 +27,9 @@ import com.carbigdata.backend.repository.ClienteRepository;
 import com.carbigdata.backend.repository.EnderecoRepository;
 import com.carbigdata.backend.repository.FotoOcorrenciaRepository;
 import com.carbigdata.backend.repository.OcorrenciaRepository;
-import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
-import org.springframework.stereotype.Service;
-import org.springframework.web.multipart.MultipartFile;
-
 import com.carbigdata.backend.specification.OcorrenciaSpecification;
 
-import jakarta.transaction.Transactional;
-
-import org.springframework.data.jpa.domain.Specification;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.util.List;
+import lombok.RequiredArgsConstructor;
 
 @Service
 @RequiredArgsConstructor
@@ -38,6 +40,7 @@ public class OcorrenciaService {
     private final EnderecoRepository enderecoRepository;
     private final FotoOcorrenciaRepository fotoOcorrenciaRepository;
     private final MinioStorageService minioStorageService;
+    private final MinioProperties minioProperties;
 
     public OcorrenciaResponse criar(OcorrenciaRequest request) {
         Cliente cliente = obterCliente(request.codCliente());
@@ -141,46 +144,24 @@ public class OcorrenciaService {
     }
 
     public OcorrenciaResponse cadastrarCompleto(CadastroOcorrenciaRequest request) {
-        Cliente cliente = clienteRepository.findByNroCpf(request.nroCpf())
-                .map(clienteExistente -> validarConsistenciaCliente(clienteExistente, request))
-                .orElseGet(() -> clienteRepository.save(
-                        Cliente.builder()
-                                .nmeCliente(request.nmeCliente())
-                                .dtaNascimento(request.dtaNascimento())
-                                .nroCpf(request.nroCpf())
-                                .dtaCriacao(LocalDateTime.now())
-                                .build()));
-
-        Endereco endereco = enderecoRepository.save(
-                Endereco.builder()
-                        .nmeLogradouro(request.nmeLogradouro())
-                        .nmeBairro(request.nmeBairro())
-                        .nroCep(request.nroCep())
-                        .nmeCidade(request.nmeCidade())
-                        .nmeEstado(request.nmeEstado())
-                        .build());
-
-        Ocorrencia ocorrencia = Ocorrencia.builder()
-                .cliente(cliente)
-                .endereco(endereco)
-                .dtaOcorrencia(request.dtaOcorrencia())
-                .staOcorrencia(StatusOcorrencia.ATIVA)
-                .build();
-
-        return toResponse(ocorrenciaRepository.save(ocorrencia));
+        return cadastrarCompleto(request, null);
     }
 
     private Cliente validarConsistenciaCliente(Cliente clienteExistente, CadastroOcorrenciaRequest request) {
-        boolean nomeDivergente = !clienteExistente.getNmeCliente().equalsIgnoreCase(request.nmeCliente());
-        boolean dataNascimentoDivergente = !clienteExistente.getDtaNascimento().equals(request.dtaNascimento());
+    boolean nomeDivergente = !clienteExistente.getNmeCliente().equalsIgnoreCase(request.nmeCliente());
+    boolean dataNascimentoDivergente = !Objects.equals(
+            clienteExistente.getDtaNascimento(),
+            request.dtaNascimento()
+    );
 
-        if (nomeDivergente || dataNascimentoDivergente) {
-            throw new BusinessException(
-                    "Já existe cliente com o CPF informado, mas os dados de nome ou data de nascimento divergem do cadastro existente.");
-        }
-
-        return clienteExistente;
+    if (nomeDivergente || dataNascimentoDivergente) {
+        throw new BusinessException(
+                "Já existe cliente com o CPF informado, mas os dados de nome ou data de nascimento divergem do cadastro existente."
+        );
     }
+
+    return clienteExistente;
+}
 
     @Transactional
     public OcorrenciaResponse cadastrarCompleto(CadastroOcorrenciaRequest request, List<MultipartFile> arquivos) {
@@ -211,18 +192,18 @@ public class OcorrenciaService {
                         .staOcorrencia(StatusOcorrencia.ATIVA)
                         .build());
 
-        if (arquivos != null) {
+        if (arquivos != null && !arquivos.isEmpty()) {
             for (MultipartFile arquivo : arquivos) {
                 String objectName = minioStorageService.upload(arquivo);
 
-                FotoOcorrencia foto = FotoOcorrencia.builder()
+                FotoOcorrencia fotoOcorrencia = FotoOcorrencia.builder()
                         .ocorrencia(ocorrencia)
                         .dtaCriacao(LocalDateTime.now())
-                        .dscPathBucket("ocorrencias")
+                        .dscPathBucket(minioProperties.getBucket())
                         .dscHash(objectName)
                         .build();
 
-                fotoOcorrenciaRepository.save(foto);
+                fotoOcorrenciaRepository.save(fotoOcorrencia);
             }
         }
 

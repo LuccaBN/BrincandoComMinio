@@ -23,3 +23,11 @@ minio:
   access-key: minioadmin
   secret-key: minioadmin
   bucket: ocorrencias
+
+auth:
+  username: admin
+  password: admin123
+
+jwt:
+  secret: minha-chave-super-secreta-com-pelo-menos-32-caracteres
+  expiration: 1800000
