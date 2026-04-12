@@ -4,16 +4,20 @@ import com.carbigdata.backend.dto.ocorrencia.CadastroOcorrenciaRequest;
 import com.carbigdata.backend.dto.ocorrencia.OcorrenciaRequest;
 import com.carbigdata.backend.dto.ocorrencia.OcorrenciaResponse;
 import com.carbigdata.backend.service.OcorrenciaService;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 import java.time.LocalDate;
+import java.util.List;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 @RequestMapping("/ocorrencias")
@@ -21,6 +25,7 @@ import org.springframework.web.bind.annotation.*;
 public class OcorrenciaController {
 
     private final OcorrenciaService ocorrenciaService;
+    private final ObjectMapper objectMapper;
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -60,9 +65,13 @@ public class OcorrenciaController {
         return ocorrenciaService.finalizar(codOcorrencia);
     }
 
-    @PostMapping("/cadastro-completo")
+    @PostMapping(value = "/cadastro-completo", consumes = "multipart/form-data")
     @ResponseStatus(HttpStatus.CREATED)
-    public OcorrenciaResponse cadastrarCompleto(@Valid @RequestBody CadastroOcorrenciaRequest request) {
-        return ocorrenciaService.cadastrarCompleto(request);
+    public OcorrenciaResponse cadastrarCompleto(
+            @RequestPart("dados") String dados,
+            @RequestPart(value = "arquivos", required = false) List<MultipartFile> arquivos
+    ) throws Exception {
+        CadastroOcorrenciaRequest request = objectMapper.readValue(dados, CadastroOcorrenciaRequest.class);
+        return ocorrenciaService.cadastrarCompleto(request, arquivos);
     }
 }
