@@ -31,3 +31,16 @@ auth:
 jwt:
   secret: minha-chave-super-secreta-com-pelo-menos-32-caracteres
   expiration: 1800000
+
+info:
+  app:
+    name: Carbigdata Backend API
+    description: API REST para gerenciamento de ocorrências com evidências
+    version: 1.0.0
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    enabled: true
