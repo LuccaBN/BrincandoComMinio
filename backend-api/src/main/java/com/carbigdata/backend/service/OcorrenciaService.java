@@ -5,22 +5,29 @@ import com.carbigdata.backend.dto.ocorrencia.OcorrenciaRequest;
 import com.carbigdata.backend.dto.ocorrencia.OcorrenciaResponse;
 import com.carbigdata.backend.entity.Cliente;
 import com.carbigdata.backend.entity.Endereco;
+import com.carbigdata.backend.entity.FotoOcorrencia;
 import com.carbigdata.backend.entity.Ocorrencia;
 import com.carbigdata.backend.entity.StatusOcorrencia;
 import com.carbigdata.backend.exception.BusinessException;
 import com.carbigdata.backend.exception.ResourceNotFoundException;
 import com.carbigdata.backend.repository.ClienteRepository;
 import com.carbigdata.backend.repository.EnderecoRepository;
+import com.carbigdata.backend.repository.FotoOcorrenciaRepository;
 import com.carbigdata.backend.repository.OcorrenciaRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
 
 import com.carbigdata.backend.specification.OcorrenciaSpecification;
+
+import jakarta.transaction.Transactional;
+
 import org.springframework.data.jpa.domain.Specification;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -29,6 +36,8 @@ public class OcorrenciaService {
     private final OcorrenciaRepository ocorrenciaRepository;
     private final ClienteRepository clienteRepository;
     private final EnderecoRepository enderecoRepository;
+    private final FotoOcorrenciaRepository fotoOcorrenciaRepository;
+    private final MinioStorageService minioStorageService;
 
     public OcorrenciaResponse criar(OcorrenciaRequest request) {
         Cliente cliente = obterCliente(request.codCliente());
@@ -171,5 +180,52 @@ public class OcorrenciaService {
         }
 
         return clienteExistente;
+    }
+
+    @Transactional
+    public OcorrenciaResponse cadastrarCompleto(CadastroOcorrenciaRequest request, List<MultipartFile> arquivos) {
+        Cliente cliente = clienteRepository.findByNroCpf(request.nroCpf())
+                .map(clienteExistente -> validarConsistenciaCliente(clienteExistente, request))
+                .orElseGet(() -> clienteRepository.save(
+                        Cliente.builder()
+                                .nmeCliente(request.nmeCliente())
+                                .dtaNascimento(request.dtaNascimento())
+                                .nroCpf(request.nroCpf())
+                                .dtaCriacao(LocalDateTime.now())
+                                .build()));
+
+        Endereco endereco = enderecoRepository.save(
+                Endereco.builder()
+                        .nmeLogradouro(request.nmeLogradouro())
+                        .nmeBairro(request.nmeBairro())
+                        .nroCep(request.nroCep())
+                        .nmeCidade(request.nmeCidade())
+                        .nmeEstado(request.nmeEstado())
+                        .build());
+
+        Ocorrencia ocorrencia = ocorrenciaRepository.save(
+                Ocorrencia.builder()
+                        .cliente(cliente)
+                        .endereco(endereco)
+                        .dtaOcorrencia(request.dtaOcorrencia())
+                        .staOcorrencia(StatusOcorrencia.ATIVA)
+                        .build());
+
+        if (arquivos != null) {
+            for (MultipartFile arquivo : arquivos) {
+                String objectName = minioStorageService.upload(arquivo);
+
+                FotoOcorrencia foto = FotoOcorrencia.builder()
+                        .ocorrencia(ocorrencia)
+                        .dtaCriacao(LocalDateTime.now())
+                        .dscPathBucket("ocorrencias")
+                        .dscHash(objectName)
+                        .build();
+
+                fotoOcorrenciaRepository.save(foto);
+            }
+        }
+
+        return toResponse(ocorrencia);
     }
 }
