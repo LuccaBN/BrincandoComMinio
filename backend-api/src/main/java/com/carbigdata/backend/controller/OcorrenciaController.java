@@ -1,10 +1,14 @@
 package com.carbigdata.backend.controller;
 
+import com.carbigdata.backend.dto.ocorrencia.CadastroOcorrenciaRequest;
 import com.carbigdata.backend.dto.ocorrencia.OcorrenciaRequest;
 import com.carbigdata.backend.dto.ocorrencia.OcorrenciaResponse;
 import com.carbigdata.backend.service.OcorrenciaService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+
+import java.time.LocalDate;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -25,8 +29,13 @@ public class OcorrenciaController {
     }
 
     @GetMapping
-    public Page<OcorrenciaResponse> listar(@PageableDefault(size = 10) Pageable pageable) {
-        return ocorrenciaService.listar(pageable);
+    public Page<OcorrenciaResponse> listar(
+            @RequestParam(required = false) String nome,
+            @RequestParam(required = false) String cpf,
+            @RequestParam(required = false) LocalDate data,
+            @RequestParam(required = false) String cidade,
+            @PageableDefault(size = 10) Pageable pageable) {
+        return ocorrenciaService.listar(nome, cpf, data, cidade, pageable);
     }
 
     @GetMapping("/{codOcorrencia}")
@@ -49,5 +58,11 @@ public class OcorrenciaController {
     @PatchMapping("/{codOcorrencia}/finalizar")
     public OcorrenciaResponse finalizar(@PathVariable Long codOcorrencia) {
         return ocorrenciaService.finalizar(codOcorrencia);
+    }
+
+    @PostMapping("/cadastro-completo")
+    @ResponseStatus(HttpStatus.CREATED)
+    public OcorrenciaResponse cadastrarCompleto(@Valid @RequestBody CadastroOcorrenciaRequest request) {
+        return ocorrenciaService.cadastrarCompleto(request);
     }
 }
