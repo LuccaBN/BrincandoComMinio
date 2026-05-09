@@ -1,4 +1,4 @@
-# 🚀 Carbigdata Backend API
+# 🚀  Backend API
 
 API REST desenvolvida como avaliação técnica, com foco em gerenciamento de ocorrências, incluindo evidências em imagem, autenticação via JWT e armazenamento em MinIO.
 
